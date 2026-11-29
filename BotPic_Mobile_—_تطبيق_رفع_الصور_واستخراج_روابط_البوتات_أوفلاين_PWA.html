@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BotPic Mobile" />
+  <title>BotPic Mobile — تطبيق رفع الصور واستخراج روابط البوتات</title>
+
+  <!-- Dynamic Manifest Link (Populated on boot via JS) -->
+  <link id="pwaManifestLink" rel="manifest" href="" />
+
+  <!-- Google Fonts: Cairo (Arabic UI) & JetBrains Mono (Code & URLs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090d16',
+            card: '#111827',
+            cardHover: '#162033',
+          },
+          animation: {
+            'slide-up': 'slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'fade-in': 'fadeIn 0.2s ease-out forwards',
+          },
+          keyframes: {
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(10px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #090d16;
+      --bg-card: #111827;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #05080f;
+      color: #f8fafc;
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    /* Desktop subtle ambient glow behind centered phone frame */
+    @media (min-width: 520px) {
+      body {
+        background-image:
+          radial-gradient(circle at 25% 15%, rgba(6, 182, 212, 0.12), transparent 45%),
+          radial-gradient(circle at 75% 85%, rgba(16, 185, 129, 0.10), transparent 45%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+
+    /* Hide scrollbars cleanly while keeping smooth touch scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Custom thin scrollbar for code blocks */
+    .code-scroll::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    .code-scroll::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    .code-scroll::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+
+    /* Force LTR direction for URLs and programming code */
+    .ltr-code {
+      direction: ltr;
+      text-align: left;
+      unicode-bidi: isolate;
+    }
+
+    /* Safe area padding for iOS notch & home indicator */
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       MOBILE APP SHELL (Full-bleed 100dvh on phones, max-w 480px on desktop)
+       ===================================================================== -->
+  <div id="appShell" class="w-full max-w-[480px] h-[100dvh] sm:h-[calc(100dvh-2rem)] sm:max-h-[880px] bg-obsidian sm:rounded-[2.25rem] sm:border sm:border-slate-800/90 sm:shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85),0_0_40px_rgba(6,182,212,0.12)] flex flex-col overflow-hidden relative mx-auto">
+
+    <!-- 1. STICKY TOP APP BAR -->
+    <header class="shrink-0 z-30 bg-obsidian/90 backdrop-blur-xl border-b border-slate-800/80 px-4 pb-3 safe-top">
+      <div class="flex items-center justify-between gap-2">
+        
+        <!-- App Logo & Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-emerald-500 p-[1.5px] shadow-lg shadow-cyan-500/20 shrink-0">
+            <div class="w-full h-full bg-obsidian rounded-[14px] flex items-center justify-center">
+              <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+          </div>
+          <div class="truncate">
+            <h1 class="text-base font-extrabold tracking-tight text-white leading-tight truncate">
+              BotPic Mobile
+            </h1>
+            <p class="text-[11px] text-slate-400 font-medium truncate">روابط صور البوتات • أوفلاين</p>
+          </div>
+        </div>
+
+        <!-- Live Network Pill & Quick Sync Badge -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Pending Queue Quick Badge (Visible when queued items > 0) -->
+          <button 
+            type="button" 
+            id="headerQueueBadge" 
+            onclick="handleHeaderQueueClick()"
+            title="صور في انتظار المزامنة"
+            class="hidden items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold active:scale-95 transition-transform"
+          >
+            <svg class="w-3.5 h-3.5 animate-spin" style="animation-duration: 4s;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span id="headerQueueCount" class="font-mono">0</span>
+          </button>
+
+          <!-- Live Online / Offline Status Pill -->
+          <div id="networkStatusPill" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold transition-colors">
+            <span id="networkStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="networkStatusText">متصل</span>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- 2. SCROLLABLE MAIN VIEWPORT (4 Tab Screens) -->
+    <main id="mainScrollArea" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-24 space-y-4">
+
+      <!-- ===================================================================
+           TAB 1: UPLOAD SCREEN ("الرفع" - Camera, Gallery, Offline Queue)
+           =================================================================== -->
+      <section id="tab-upload" class="tab-screen space-y-4 animate-slide-up">
+
+        <!-- Offline / Pending Sync Banner (Dynamic) -->
+        <div id="syncBannerCard" class="hidden rounded-2xl p-3.5 border transition-all">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div id="syncBannerIcon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <h3 id="syncBannerTitle" class="text-xs font-extrabold text-white truncate">صور في انتظار الإنترنت</h3>
+                <p id="syncBannerDesc" class="text-[11px] text-slate-300 leading-snug mt-0.5">سيتم الرفع تلقائياً فور عودة الاتصال.</p>
+              </div>
+            </div>
+            <button 
+              type="button" 
+              id="syncNowBtn" 
+              onclick="syncPendingQueue()"
+              class="shrink-0 min-h-[44px] px-3.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-xs font-extrabold transition-all shadow-lg shadow-cyan-500/20"
+            >
+              مزامنة الآن
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Upload Provider Quick Selector -->
+        <div class="rounded-2xl bg-card border border-slate-800/90 p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">جهة الاستضافة والرفع:</span>
+            <button type="button" onclick="switchTab('settings')" class="text-[11px] font-bold text-cyan-400 hover:text-cyan-300">
+              ضبط المفاتيح ←
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-provider="imgbb" onclick="setProvider('imgbb')" class="provider-pill min-h-[46px] px-3 py-2 rounded-xl border text-right flex items-center gap-2 transition-all">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">ImgBB سحابي</div>
+                <div class="text-[10px] text-slate-400 truncate">رابط HTTPS مباشر</div>
+              </div>
+            </button>
+
+            <button type="button" data-provider="cloudinary" onclick="setProvider('cloudinary')" class="provider-pill min-h-[46px] px-3 py-2 rounded-xl border text-right flex items-center gap-2 transition-all">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">Cloudinary</div>
+                <div class="text-[10px] text-slate-400 truncate">سحابة CDN سريعة</div>
+              </div>
+            </button>
+
+            <button type="button" data-provider="custom" onclick="setProvider('custom')" class="provider-pill min-h-[46px] px-3 py-2 rounded-xl border text-right flex items-center gap-2 transition-all">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">سيرفرك (VPS)</div>
+                <div class="text-[10px] text-slate-400 truncate">FastAPI / Node</div>
+              </div>
+            </button>
+
+            <button type="button" data-provider="offline_local" onclick="setProvider('offline_local')" class="provider-pill min-h-[46px] px-3 py-2 rounded-xl border text-right flex items-center gap-2 transition-all">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">أوفلاين / Termux</div>
+                <div class="text-[10px] text-slate-400 truncate">بدون نت + Base64</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Mobile Touch Action Buttons: CAMERA & GALLERY -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Hidden Native Inputs -->
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" />
+
+          <!-- Camera Button (min-height >= 48px, big thumb target) -->
+          <button 
+            type="button" 
+            id="openCameraBtn"
+            class="min-h-[112px] rounded-3xl bg-gradient-to-br from-cyan-500/20 via-cyan-500/10 to-slate-900 border border-cyan-500/40 hover:border-cyan-400 active:scale-[0.98] p-4 flex flex-col items-center justify-center text-center gap-2.5 shadow-lg shadow-cyan-950/40 transition-all"
+          >
+            <div class="w-12 h-12 rounded-2xl bg-cyan-500 text-slate-950 flex items-center justify-center shadow-md shadow-cyan-500/30">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold text-white">التقاط بالكاميرا</div>
+              <div class="text-[11px] text-cyan-300/90 mt-0.5">تصوير فوري</div>
+            </div>
+          </button>
+
+          <!-- Gallery Button -->
+          <button 
+            type="button" 
+            id="openGalleryBtn"
+            class="min-h-[112px] rounded-3xl bg-gradient-to-br from-emerald-500/20 via-emerald-500/10 to-slate-900 border border-emerald-500/40 hover:border-emerald-400 active:scale-[0.98] p-4 flex flex-col items-center justify-center text-center gap-2.5 shadow-lg shadow-emerald-950/40 transition-all"
+          >
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md shadow-emerald-500/30">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold text-white">اختيار من المعرض</div>
+              <div class="text-[11px] text-emerald-300/90 mt-0.5">عدة صور معاً</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Drag & Drop / Clipboard Paste Zone -->
+        <div 
+          id="dropZone"
+          class="rounded-2xl border-2 border-dashed border-slate-800 hover:border-cyan-500/60 bg-card/60 p-4 text-center transition-all cursor-pointer"
+        >
+          <p class="text-xs font-bold text-slate-300">
+            أو اسحب الصور هنا / الصق مباشرة عبر <span class="font-mono text-cyan-400">Ctrl+V</span>
+          </p>
+          <p class="text-[11px] text-slate-400 mt-1">
+            يعمل حتى بدون إنترنت: تُحفظ الصور في الهاتف وتُجهّز فوراً للبوت
+          </p>
+        </div>
+
+        <!-- Active Processing / Upload Progress Indicator -->
+        <div id="activeProgressCard" class="hidden rounded-2xl bg-card border border-cyan-500/40 p-3.5 space-y-2 animate-fade-in">
+          <div class="flex items-center justify-between text-xs">
+            <span id="progressLabel" class="font-bold text-cyan-300 truncate">جاري معالجة الصورة...</span>
+            <span id="progressPercent" class="font-mono font-bold text-white">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-l from-cyan-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Latest Result Card (Immediate gratification after upload/offline capture) -->
+        <div id="latestResultCard" class="hidden rounded-3xl bg-card border border-slate-800 p-4 space-y-3 shadow-xl animate-slide-up">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span>آخر صورة جاهزة للاستخدام</span>
+            </span>
+            <span id="latestStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <img id="latestThumb" src="" alt="معاينة" class="w-16 h-16 rounded-2xl object-cover bg-slate-950 border border-slate-800 shrink-0" />
+            <div class="min-w-0 flex-1 space-y-1">
+              <div id="latestFilename" class="text-xs font-bold text-white truncate"></div>
+              <div id="latestMeta" class="text-[11px] font-mono text-slate-400"></div>
+              <input id="latestUrlInput" type="text" readonly class="ltr-code w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-[11px] font-mono text-cyan-300 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" id="latestCopyBtn" class="min-h-[48px] rounded-2xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+              <span>نسخ الرابط</span>
+            </button>
+            <button type="button" id="latestCodeBtn" class="min-h-[48px] rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>
+              <span>كود البوت</span>
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===================================================================
+           TAB 2: SAVED LINKS & OFFLINE QUEUE ("روابطي")
+           =================================================================== -->
+      <section id="tab-links" class="tab-screen hidden space-y-3.5 animate-slide-up">
+
+        <!-- Filter Pills + JSON Export -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <button type="button" data-filter="all" onclick="setLinksFilter('all')" class="filter-pill min-h-[40px] px-3 rounded-full text-xs font-bold whitespace-nowrap border transition-all">
+              الكل (<span id="countAll">0</span>)
+            </button>
+            <button type="button" data-filter="synced" onclick="setLinksFilter('synced')" class="filter-pill min-h-[40px] px-3 rounded-full text-xs font-bold whitespace-nowrap border transition-all">
+              روابط جاهزة (<span id="countSynced">0</span>)
+            </button>
+            <button type="button" data-filter="pending" onclick="setLinksFilter('pending')" class="filter-pill min-h-[40px] px-3 rounded-full text-xs font-bold whitespace-nowrap border transition-all">
+              في انتظار النت (<span id="countPending">0</span>)
+            </button>
+          </div>
+
+          <button type="button" onclick="exportAllAsJson()" title="تصدير الكل كملف JSON" class="shrink-0 min-h-[40px] px-3 rounded-full bg-card border border-slate-800 hover:border-emerald-500/50 text-emerald-400 text-xs font-bold flex items-center gap-1 active:scale-95 transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            <span>JSON</span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input 
+            type="text" 
+            id="linksSearchInput" 
+            placeholder="ابحث باسم الصورة أو الرابط..." 
+            class="w-full min-h-[46px] bg-card border border-slate-800 focus:border-cyan-500 rounded-2xl pr-10 pl-4 text-xs text-white placeholder:text-slate-500 outline-none"
+          />
+        </div>
+
+        <!-- Empty State -->
+        <div id="linksEmptyState" class="rounded-3xl bg-card/60 border border-slate-800/80 p-8 text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+          </div>
+          <h3 class="text-sm font-extrabold text-slate-200">لا توجد صور في هذه القائمة</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">التقط صورة بالكاميرا أو اختر من معرض هاتفك في تبويب "الرفع" لتظهر هنا فوراً.</p>
+          <button type="button" onclick="switchTab('upload')" class="min-h-[46px] px-5 rounded-2xl bg-cyan-500 text-slate-950 text-xs font-extrabold">
+            الذهاب للرفع الآن
+          </button>
+        </div>
+
+        <!-- Saved Cards List -->
+        <div id="linksListContainer" class="space-y-3"></div>
+
+      </section>
+
+      <!-- ===================================================================
+           TAB 3: BOT CODE GENERATOR ("الأكواد")
+           =================================================================== -->
+      <section id="tab-code" class="tab-screen hidden space-y-4 animate-slide-up">
+
+        <!-- Image Selector Dropdown -->
+        <div class="rounded-2xl bg-card border border-slate-800 p-3.5 space-y-2">
+          <label for="codeImageSelect" class="text-xs font-extrabold text-slate-200 block">
+            اختر الصورة لتوليد كود البوت الخاص بها:
+          </label>
+          <select 
+            id="codeImageSelect" 
+            class="w-full min-h-[48px] bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 text-xs font-bold text-white outline-none"
+          >
+            <option value="">-- لا توجد صور محفوظة بعد --</option>
+          </select>
+
+          <!-- Selected Image Mini Preview -->
+          <div id="codeSelectedPreview" class="hidden pt-2 flex items-center gap-3 border-t border-slate-800/80">
+            <img id="codePreviewThumb" src="" alt="معاينة" class="w-12 h-12 rounded-xl object-cover bg-slate-950 border border-slate-800 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div id="codePreviewName" class="text-xs font-bold text-white truncate"></div>
+              <div id="codePreviewModeNote" class="text-[11px] text-cyan-400 mt-0.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Language / Framework Tabs -->
+        <div class="grid grid-cols-4 gap-1.5 bg-card p-1.5 rounded-2xl border border-slate-800">
+          <button type="button" data-codelang="telebot" onclick="setCodeLang('telebot')" class="code-lang-tab min-h-[42px] rounded-xl text-[11px] font-mono font-bold transition-all">
+            telebot
+          </button>
+          <button type="button" data-codelang="aiogram" onclick="setCodeLang('aiogram')" class="code-lang-tab min-h-[42px] rounded-xl text-[11px] font-mono font-bold transition-all">
+            aiogram
+          </button>
+          <button type="button" data-codelang="telegraf" onclick="setCodeLang('telegraf')" class="code-lang-tab min-h-[42px] rounded-xl text-[11px] font-mono font-bold transition-all">
+            Telegraf
+          </button>
+          <button type="button" data-codelang="json" onclick="setCodeLang('json')" class="code-lang-tab min-h-[42px] rounded-xl text-[11px] font-mono font-bold transition-all">
+            JSON
+          </button>
+        </div>
+
+        <!-- Generated Code Box -->
+        <div class="rounded-3xl bg-card border border-slate-800 overflow-hidden shadow-xl">
+          <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/90 border-b border-slate-800">
+            <span id="codeBoxHeaderLabel" class="text-[11px] font-mono font-bold text-cyan-400">Python • pyTelegramBotAPI</span>
+            <span id="codeOfflineBadge" class="hidden px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold">يدعم الأوفلاين BytesIO</span>
+          </div>
+          <pre id="generatedCodeBlock" class="ltr-code code-scroll p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed max-h-[290px]"></pre>
+        </div>
+
+        <!-- One-Tap Copy Code Button (min 48px) -->
+        <button 
+          type="button" 
+          id="copyGeneratedCodeBtn"
+          class="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-cyan-500 to-emerald-500 hover:opacity-95 active:scale-[0.98] text-slate-950 text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+          <span>نسخ الكود الجاهز للبوت</span>
+        </button>
+
+      </section>
+
+      <!-- ===================================================================
+           TAB 4: APP INSTALLATION & API SETTINGS ("التطبيق")
+           =================================================================== -->
+      <section id="tab-settings" class="tab-screen hidden space-y-4 animate-slide-up">
+
+        <!-- Card 1: Install PWA on Phone + Download Offline App File -->
+        <div class="rounded-3xl bg-gradient-to-br from-cyan-500/15 via-card to-emerald-500/10 border border-cyan-500/35 p-4 space-y-3.5 shadow-xl">
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-white">تثبيت التطبيق على الهاتف (بدون متجر)</h2>
+              <p class="text-[11px] text-slate-300 leading-relaxed mt-0.5">
+                ثبّت التطبيق على شاشتك الرئيسية ليفتح كأي تطبيق أندرويد أو آيفون أصلي ويعمل بالكامل بدون إنترنت!
+              </p>
+            </div>
+          </div>
+
+          <!-- Native Android Install Prompt Button (Shown automatically if browser supports beforeinstallprompt) -->
+          <button 
+            type="button" 
+            id="nativeInstallBtn" 
+            class="hidden w-full min-h-[50px] rounded-2xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/25 transition-all"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            <span>تثبيت التطبيق الآن على الشاشة الرئيسية</span>
+          </button>
+
+          <!-- Android & iOS Clear Instructions -->
+          <div class="space-y-2 text-[11px]">
+            <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
+              <div class="font-extrabold text-emerald-400 flex items-center gap-1.5">
+                <span>• لهواتف أندرويد (Google Chrome):</span>
+              </div>
+              <p class="text-slate-300 leading-relaxed">
+                اضغط على زر القائمة <span class="font-mono bg-slate-800 px-1.5 py-0.5 rounded text-white">⋮</span> أعلى المتصفح ← اختر <strong>"الإضافة إلى الشاشة الرئيسية"</strong> أو <strong>"تثبيت التطبيق"</strong>.
+              </p>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
+              <div class="font-extrabold text-cyan-400 flex items-center gap-1.5">
+                <span>• لهواتف آيفون (Safari):</span>
+              </div>
+              <p class="text-slate-300 leading-relaxed">
+                اضغط على زر المشاركة <span class="font-mono bg-slate-800 px-1.5 py-0.5 rounded text-white">⎋</span> في شريط سفاري السفلي ← اختر <strong>"إضافة إلى الصفحة الرئيسية"</strong>.
+              </p>
+            </div>
+          </div>
+
+          <!-- One-Click Self-Contained Offline Mobile App File Download -->
+          <button 
+            type="button" 
+            id="downloadOfflineAppBtn"
+            class="w-full min-h-[50px] rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>تحميل نسخة أوفلاين (ملف تطبيق محمول)</span>
+          </button>
+        </div>
+
+        <!-- Card 2: Cloud API Credentials Settings -->
+        <div class="rounded-3xl bg-card border border-slate-800 p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-white">إعدادات مفاتيح الرفع السحابي</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">تُحفظ محلياً</span>
+          </div>
+
+          <!-- ImgBB API Key -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="settingsImgbbKey" class="text-xs font-bold text-slate-200">مفتاح ImgBB API Key</label>
+              <a href="https://api.imgbb.com/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-cyan-400 underline">احصل على مفتاح مجاني</a>
+            </div>
+            <input 
+              type="text" 
+              id="settingsImgbbKey" 
+              placeholder="أدخل مفتاح ImgBB API هنا..." 
+              class="ltr-code w-full min-h-[46px] bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-xl px-3.5 text-xs font-mono text-white placeholder:text-slate-500 placeholder:font-sans placeholder:text-right outline-none"
+            />
+          </div>
+
+          <!-- Cloudinary Config -->
+          <div class="space-y-2 pt-2 border-t border-slate-800/80">
+            <span class="text-xs font-bold text-slate-200 block">إعدادات Cloudinary (اختياري)</span>
+            <div class="grid grid-cols-2 gap-2">
+              <input 
+                type="text" 
+                id="settingsCloudName" 
+                placeholder="Cloud Name" 
+                class="ltr-code w-full min-h-[46px] bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-xl px-3 text-xs font-mono text-white placeholder:text-slate-500 outline-none"
+              />
+              <input 
+                type="text" 
+                id="settingsUploadPreset" 
+                placeholder="Upload Preset" 
+                class="ltr-code w-full min-h-[46px] bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-xl px-3 text-xs font-mono text-white placeholder:text-slate-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Custom VPS Endpoint -->
+          <div class="space-y-2 pt-2 border-t border-slate-800/80">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-200">سيرفرك الخاص (Custom VPS / Termux)</span>
+              <button type="button" onclick="toggleVpsModal(true)" class="text-[11px] text-amber-400 font-bold underline">كود السيرفر</button>
+            </div>
+            <input 
+              type="text" 
+              id="settingsVpsUrl" 
+              placeholder="https://your-vps.com/api/upload" 
+              class="ltr-code w-full min-h-[46px] bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-xl px-3.5 text-xs font-mono text-white placeholder:text-slate-500 outline-none"
+            />
+            <input 
+              type="password" 
+              id="settingsVpsToken" 
+              placeholder="Bearer Token (اختياري)" 
+              class="ltr-code w-full min-h-[46px] bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-xl px-3.5 text-xs font-mono text-white placeholder:text-slate-500 placeholder:font-sans placeholder:text-right outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Card 3: Offline IndexedDB Storage Indicator & Clear Cache -->
+        <div class="rounded-3xl bg-card border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-extrabold text-white">مساحة تخزين الأوفلاين (IndexedDB)</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">الصور المحفوظة على ذاكرة هاتفك للعمل بدون إنترنت</p>
+            </div>
+            <span id="storageUsageText" class="text-xs font-mono font-bold text-cyan-400">0 KB</span>
+          </div>
+
+          <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+            <div id="storageUsageBar" class="h-full bg-gradient-to-l from-cyan-400 to-emerald-400 transition-all duration-300" style="width: 2%"></div>
+          </div>
+
+          <!-- Two-Step Safe Clear Cache Button (No confirm() dialog) -->
+          <div class="pt-1">
+            <button 
+              type="button" 
+              id="requestClearDbBtn"
+              onclick="toggleClearConfirm(true)"
+              class="w-full min-h-[46px] rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold transition-all"
+            >
+              مسح ذاكرة التخزين المؤقت والصور المحفوظة
+            </button>
+
+            <div id="clearDbConfirmBox" class="hidden p-3 rounded-2xl bg-slate-950 border border-rose-500/40 space-y-2.5">
+              <p class="text-xs font-bold text-rose-200 text-center">هل أنت متأكد من حذف جميع الصور والروابط المخزنة أوفلاين؟</p>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="toggleClearConfirm(false)" class="min-h-[42px] rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">إلغاء</button>
+                <button type="button" onclick="clearEntireDatabase()" class="min-h-[42px] rounded-xl bg-rose-600 text-white text-xs font-extrabold">نعم، امسح الكل</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- 3. FIXED BOTTOM NAVIGATION BAR (4 Native Mobile Tabs) -->
+    <nav class="shrink-0 z-30 bg-obsidian/95 backdrop-blur-xl border-t border-slate-800/90 px-2 pt-1.5 safe-bottom" aria-label="التنقل الرئيسي">
+      <div class="grid grid-cols-4 gap-1">
+        
+        <!-- Tab 1: الرفع -->
+        <button type="button" data-tab="upload" onclick="switchTab('upload')" class="nav-tab min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[11px] font-bold">الرفع</span>
+        </button>
+
+        <!-- Tab 2: روابطي -->
+        <button type="button" data-tab="links" onclick="switchTab('links')" class="nav-tab relative min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all">
+          <div class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <span id="navLinksBadge" class="hidden absolute -top-1.5 -left-3 px-1.5 min-w-[18px] h-[18px] rounded-full bg-cyan-500 text-slate-950 text-[10px] font-mono font-extrabold flex items-center justify-center">0</span>
+          </div>
+          <span class="text-[11px] font-bold">روابطي</span>
+        </button>
+
+        <!-- Tab 3: الأكواد -->
+        <button type="button" data-tab="code" onclick="switchTab('code')" class="nav-tab min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+          <span class="text-[11px] font-bold">الأكواد</span>
+        </button>
+
+        <!-- Tab 4: التطبيق -->
+        <button type="button" data-tab="settings" onclick="switchTab('settings')" class="nav-tab min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+          <span class="text-[11px] font-bold">التطبيق</span>
+        </button>
+
+      </div>
+    </nav>
+
+    <!-- 4. TOAST NOTIFICATION CONTAINER (Inside App Frame) -->
+    <div id="toastContainer" class="absolute top-16 left-3 right-3 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 5. VPS / TERMUX SERVER STARTER MODAL -->
+    <div id="vpsModal" class="hidden absolute inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-3">
+      <div class="w-full bg-card border border-slate-800 rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+          <h3 class="text-xs font-extrabold text-white">كود سيرفر محلي (Termux / VPS FastAPI)</h3>
+          <button type="button" onclick="toggleVpsModal(false)" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center">✕</button>
+        </div>
+        <div class="p-4 space-y-3">
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            شغّل هذا السكربت على هاتفك عبر <strong>Termux</strong> أو على سيرفرك لاستقبال الصور وإرجاع رابط مباشر:
+          </p>
+          <pre id="vpsStarterCode" class="ltr-code code-scroll p-3 rounded-2xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-cyan-300 overflow-x-auto leading-relaxed">from fastapi import FastAPI, UploadFile, File
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+import os, shutil
+
+app = FastAPI()
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+os.makedirs("media", exist_ok=True)
+app.mount("/media", StaticFiles(directory="media"), name="media")
+
+@app.post("/api/upload")
+async def upload(file: UploadFile = File(...)):
+    path = os.path.join("media", file.filename)
+    with open(path, "wb") as f:
+        shutil.copyfileobj(file.file, f)
+    return {"url": f"http://127.0.0.1:8000/media/{file.filename}"}</pre>
+          <button type="button" onclick="copyTextWithToast(document.getElementById('vpsStarterCode').textContent, 'تم نسخ كود السيرفر ✓')" class="w-full min-h-[46px] rounded-2xl bg-cyan-500 text-slate-950 text-xs font-extrabold">
+            نسخ كود السيرفر
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT (IndexedDB + Auto-Sync + PWA Manifest & SW)
+       ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------------------------------------------------------
+      // A. DYNAMIC PWA MANIFEST & INLINE SERVICE WORKER REGISTRATION
+      // -------------------------------------------------------------------
+      function initPWA() {
+        try {
+          const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#090d16"/><circle cx="256" cy="256" r="180" fill="none" stroke="#06b6d4" stroke-width="28"/><path d="M160 320l65-75 50 55 45-50 55 70H160z" fill="#10b981"/><circle cx="205" cy="195" r="24" fill="#06b6d4"/></svg>`;
+          const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+          const manifestObj = {
+            name: 'BotPic Mobile — روابط صور البوتات',
+            short_name: 'BotPic',
+            description: 'تطبيق موبايل لرفع الصور واستخراج روابط البوتات مع دعم العمل أوفلاين بدون إنترنت',
+            start_url: window.location.href,
+            display: 'standalone',
+            orientation: 'portrait',
+            background_color: '#090d16',
+            theme_color: '#090d16',
+            dir: 'rtl',
+            lang: 'ar',
+            icons: [
+              { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+              { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+            ]
+          };
+
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const linkEl = document.getElementById('pwaManifestLink');
+          if (linkEl) linkEl.href = manifestUrl;
+
+          // Register lightweight offline cache Service Worker when supported
+          if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+            const swCode = `
+              const CACHE_NAME = 'botpic-mobile-v1';
+              self.addEventListener('install', (e) => {
+                self.skipWaiting();
+              });
+              self.addEventListener('activate', (e) => {
+                e.waitUntil(self.clients.claim());
+              });
+              self.addEventListener('fetch', (e) => {
+                if (e.request.method !== 'GET') return;
+                e.respondWith(
+                  fetch(e.request)
+                    .then((res) => {
+                      const copy = res.clone();
+                      caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+                      return res;
+                    })
+                    .catch(() => caches.match(e.request))
+                );
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).catch(() => {
+              // Ignore in restricted iframe previews
+            });
+          }
+        } catch (err) {
+          console.warn('PWA init note:', err);
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // B. INDEXEDDB PERSISTENT OFFLINE STORAGE ENGINE
+      // -------------------------------------------------------------------
+      const DB_NAME = 'BotPicMobileDB';
+      const DB_VERSION = 1;
+      const STORE_NAME = 'images';
+      let dbInstance = null;
+
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          if (dbInstance) return resolve(dbInstance);
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+              store.createIndex('createdAt', 'createdAt', { unique: false });
+              store.createIndex('status', 'status', { unique: false });
+            }
+          };
+
+          req.onsuccess = (e) => {
+            dbInstance = e.target.result;
+            resolve(dbInstance);
+          };
+
+          req.onerror = (e) => reject(e.target.error);
+        });
+      }
+
+      async function dbGetAllItems() {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const list = req.result || [];
+            list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            resolve(list);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function dbPutItem(item) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.put(item);
+          req.onsuccess = () => resolve(item);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function dbDeleteItem(id) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.delete(id);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function dbClearAll() {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.clear();
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // C. APPLICATION STATE & SETTINGS PERSISTENCE
+      // -------------------------------------------------------------------
+      const SETTINGS_KEY = 'botpic_mobile_settings_v1';
+
+      const state = {
+        activeTab: 'upload',
+        isOnline: navigator.onLine,
+        isSyncing: false,
+        provider: 'imgbb', // 'imgbb' | 'cloudinary' | 'custom' | 'offline_local'
+        imgbbKey: '',
+        cloudName: '',
+        uploadPreset: '',
+        vpsUrl: 'http://127.0.0.1:8000/api/upload',
+        vpsToken: '',
+        items: [],
+        linksFilter: 'all', // 'all' | 'synced' | 'pending'
+        searchQuery: '',
+        selectedCodeImageId: '',
+        codeLang: 'telebot', // 'telebot' | 'aiogram' | 'telegraf' | 'json'
+        deferredInstallPrompt: null,
+      };
+
+      function loadSettings() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+          if (saved.provider) state.provider = saved.provider;
+          if (typeof saved.imgbbKey === 'string') state.imgbbKey = saved.imgbbKey;
+          if (typeof saved.cloudName === 'string') state.cloudName = saved.cloudName;
+          if (typeof saved.uploadPreset === 'string') state.uploadPreset = saved.uploadPreset;
+          if (typeof saved.vpsUrl === 'string') state.vpsUrl = saved.vpsUrl;
+          if (typeof saved.vpsToken === 'string') state.vpsToken = saved.vpsToken;
+        } catch (_) {}
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+            provider: state.provider,
+            imgbbKey: state.imgbbKey,
+            cloudName: state.cloudName,
+            uploadPreset: state.uploadPreset,
+            vpsUrl: state.vpsUrl,
+            vpsToken: state.vpsToken,
+          }));
+        } catch (_) {}
+      }
+
+      // -------------------------------------------------------------------
+      // D. UI HELPERS (TOASTS, CLIPBOARD, FORMATTING)
+      // -------------------------------------------------------------------
+      function showToast(msg, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const themes = {
+          success: 'bg-slate-900/95 border-emerald-500/50 text-emerald-300',
+          warning: 'bg-slate-900/95 border-amber-500/50 text-amber-300',
+          error: 'bg-slate-900/95 border-rose-500/50 text-rose-300',
+          info: 'bg-slate-900/95 border-cyan-500/50 text-cyan-300',
+        };
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-2xl border shadow-2xl backdrop-blur-md text-xs font-bold flex items-center justify-between gap-2 animate-slide-up ${themes[type] || themes.info}`;
+        el.innerHTML = `<span class="leading-snug">${escapeHtml(msg)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 3000);
+      }
+
+      async function copyToClipboard(text) {
+        if (!text) return false;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      window.copyTextWithToast = async function (text, toastMsg = 'تم النسخ ✓') {
+        const ok = await copyToClipboard(text);
+        if (ok) {
+          showToast(toastMsg, 'success');
+        } else {
+          showToast('تعذر النسخ التلقائي، انسخ النص يدوياً.', 'error');
+        }
+      };
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+      }
+
+      function formatTime(iso) {
+        try {
+          return new Date(iso).toLocaleString('ar-EG', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+        } catch (_) {
+          return 'الآن';
+        }
+      }
+
+      function sanitizeFilename(name) {
+        const clean = (name || 'bot_img.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+        return clean.length > 3 ? clean : `bot_img_${Date.now()}.jpg`;
+      }
+
+      // -------------------------------------------------------------------
+      // E. CLIENT-SIDE IMAGE COMPRESSION & BLOB/BASE64 GENERATOR
+      // -------------------------------------------------------------------
+      function processImageFile(file) {
+        return new Promise((resolve, reject) => {
+          // Keep GIFs untouched so animation is preserved
+          if (file.type === 'image/gif') {
+            const reader = new FileReader();
+            reader.onload = () => {
+              resolve({
+                blob: file,
+                base64: reader.result,
+                width: 0,
+                height: 0,
+                size: file.size,
+                mimeType: 'image/gif',
+              });
+            };
+            reader.onerror = () => reject(new Error('فشل قراءة ملف GIF'));
+            reader.readAsDataURL(file);
+            return;
+          }
+
+          const objUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(objUrl);
+            const MAX_DIM = 1600;
+            let w = img.naturalWidth || 800;
+            let h = img.naturalHeight || 800;
+
+            if (w > MAX_DIM || h > MAX_DIM) {
+              if (w > h) {
+                h = Math.round((h * MAX_DIM) / w);
+                w = MAX_DIM;
+              } else {
+                w = Math.round((w * MAX_DIM) / h);
+                h = MAX_DIM;
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            const quality = outMime === 'image/jpeg' ? 0.85 : undefined;
+            const base64 = canvas.toDataURL(outMime, quality);
+
+            canvas.toBlob(
+              (blob) => {
+                resolve({
+                  blob: blob || file,
+                  base64,
+                  width: w,
+                  height: h,
+                  size: blob ? blob.size : file.size,
+                  mimeType: outMime,
+                });
+              },
+              outMime,
+              quality
+            );
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('تعذر معالجة الصورة المختارة'));
+          };
+          img.src = objUrl;
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // F. CLOUD UPLOADERS & AUTO-SYNC QUEUE
+      // -------------------------------------------------------------------
+      function xhrUpload(url, formData, headers = {}, onProgress = null) {
+        return new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', url, true);
+          Object.entries(headers).forEach(([k, v]) => {
+            if (v) xhr.setRequestHeader(k, v);
+          });
+
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable && onProgress) {
+              onProgress(Math.min(98, Math.round((e.loaded / e.total) * 100)));
+            }
+          };
+
+          xhr.onload = () => {
+            let data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (_) {}
+            if (xhr.status >= 200 && xhr.status < 300) {
+              resolve(data);
+            } else {
+              const msg = (data && data.error && (data.error.message || data.error)) || `خطأ خادم (${xhr.status})`;
+              reject(new Error(msg));
+            }
+          };
+
+          xhr.onerror = () => reject(new Error('تعذر الوصول للسيرفر أو لا يوجد اتصال بالإنترنت'));
+          xhr.send(formData);
+        });
+      }
+
+      async function uploadBlobToCloud(blob, filename, provider, onProgress) {
+        if (provider === 'imgbb') {
+          if (!state.imgbbKey) {
+            throw new Error('يرجى إدخال مفتاح ImgBB API من تبويب "التطبيق" أو استخدام وضع الأوفلاين/Termux.');
+          }
+          const fd = new FormData();
+          fd.append('image', blob, filename);
+          const res = await xhrUpload(
+            `https://api.imgbb.com/1/upload?key=${encodeURIComponent(state.imgbbKey)}`,
+            fd,
+            {},
+            onProgress
+          );
+          if (!res || !res.data || !res.data.url) throw new Error('استجابة غير صالحة من ImgBB');
+          return { url: res.data.url, providerLabel: 'ImgBB' };
+        }
+
+        if (provider === 'cloudinary') {
+          if (!state.cloudName || !state.uploadPreset) {
+            throw new Error('يرجى إدخال Cloud Name و Upload Preset في تبويب "التطبيق".');
+          }
+          const fd = new FormData();
+          fd.append('file', blob, filename);
+          fd.append('upload_preset', state.uploadPreset);
+          const res = await xhrUpload(
+            `https://api.cloudinary.com/v1_1/${encodeURIComponent(state.cloudName)}/image/upload`,
+            fd,
+            {},
+            onProgress
+          );
+          if (!res || !res.secure_url) throw new Error('استجابة غير صالحة من Cloudinary');
+          return { url: res.secure_url, providerLabel: 'Cloudinary' };
+        }
+
+        if (provider === 'custom') {
+          if (!state.vpsUrl) {
+            throw new Error('يرجى تحديد رابط السيرفر الخاص في تبويب "التطبيق".');
+          }
+          const fd = new FormData();
+          fd.append('file', blob, filename);
+          const headers = state.vpsToken ? { Authorization: `Bearer ${state.vpsToken}` } : {};
+          const res = await xhrUpload(state.vpsUrl, fd, headers, onProgress);
+          if (!res || !res.url) throw new Error('يجب أن يُرجع السيرفر JSON يحتوي على "url"');
+          return { url: res.url, providerLabel: 'VPS API' };
+        }
+
+        throw new Error('وضع رفع غير معروف');
+      }
+
+      // Handle new files from Camera, Gallery, Drag&Drop, or Clipboard
+      async function handleIncomingFiles(fileList) {
+        const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+        if (!files.length) {
+          showToast('يرجى اختيار ملف صورة صالح.', 'warning');
+          return;
+        }
+
+        const progressCard = document.getElementById('activeProgressCard');
+        const progressLabel = document.getElementById('progressLabel');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressBar = document.getElementById('progressBar');
+
+        progressCard.classList.remove('hidden');
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const rawName = file.name && file.name !== 'image.jpg' && file.name !== 'image.png'
+            ? file.name
+            : `cam_${Date.now().toString().slice(-6)}_${i + 1}.jpg`;
+          const filename = sanitizeFilename(rawName);
+
+          progressLabel.textContent = `معالجة (${i + 1}/${files.length}): ${filename}`;
+          progressPercent.textContent = '15%';
+          progressBar.style.width = '15%';
+
+          try {
+            const processed = await processImageFile(file);
+            progressPercent.textContent = '40%';
+            progressBar.style.width = '40%';
+
+            const localUrl = `http://127.0.0.1:8000/media/${filename}`;
+            const item = {
+              id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              filename,
+              mimeType: processed.mimeType,
+              size: processed.size,
+              width: processed.width,
+              height: processed.height,
+              createdAt: new Date().toISOString(),
+              status: 'pending',
+              provider: state.provider,
+              cloudUrl: '',
+              localUrl,
+              base64: processed.base64,
+              blob: processed.blob,
+              errorMsg: '',
+            };
+
+            // Case 1: Offline Local / Termux Mode selected
+            if (state.provider === 'offline_local') {
+              item.status = 'offline_only';
+              item.provider = 'Termux / محلي';
+              await dbPutItem(item);
+              showToast('تم تجهيز الرابط المحلي وكود الأوفلاين فوراً!', 'success');
+            }
+            // Case 2: Device is currently OFFLINE -> Queue in IndexedDB for auto-sync
+            else if (!navigator.onLine) {
+              item.status = 'pending';
+              await dbPutItem(item);
+              showToast('أنت بدون إنترنت: حُفظت الصورة وستُرفع تلقائياً فور عودة النت!', 'warning');
+            }
+            // Case 3: Online + Cloud Provider -> Upload immediately, fallback to queue on network error
+            else {
+              try {
+                const uploaded = await uploadBlobToCloud(
+                  processed.blob,
+                  filename,
+                  state.provider,
+                  (pct) => {
+                    const scaled = 40 + Math.round(pct * 0.58);
+                    progressPercent.textContent = `${scaled}%`;
+                    progressBar.style.width = `${scaled}%`;
+                  }
+                );
+                item.status = 'synced';
+                item.cloudUrl = uploaded.url;
+                item.provider = uploaded.providerLabel;
+                await dbPutItem(item);
+                showToast(`تم الرفع بنجاح! رابط ${uploaded.providerLabel} جاهز.`, 'success');
+              } catch (uploadErr) {
+                // Save in queue so user never loses the photo!
+                item.status = 'pending';
+                item.errorMsg = uploadErr.message;
+                await dbPutItem(item);
+                showToast(`حُفظت في قائمة الانتظار: ${uploadErr.message}`, 'warning');
+              }
+            }
+
+            progressPercent.textContent = '100%';
+            progressBar.style.width = '100%';
+
+            await refreshAllData(item.id);
+          } catch (err) {
+            showToast(err.message || 'حدث خطأ أثناء معالجة الصورة', 'error');
+          }
+        }
+
+        setTimeout(() => {
+          progressCard.classList.add('hidden');
+          progressBar.style.width = '0%';
+        }, 700);
+      }
+
+      // Sync all pending items in IndexedDB when online
+      window.syncPendingQueue = async function () {
+        if (state.isSyncing) return;
+        if (!navigator.onLine) {
+          showToast('لا يوجد اتصال بالإنترنت حالياً. ستتم المزامنة تلقائياً فور الاتصال.', 'warning');
+          return;
+        }
+
+        const pendingItems = state.items.filter((i) => i.status === 'pending');
+        if (!pendingItems.length) {
+          showToast('جميع الصور متزامنة بالفعل!', 'info');
+          return;
+        }
+
+        state.isSyncing = true;
+        updateNetworkAndQueueUI();
+        showToast(`جاري مزامنة ${pendingItems.length} صورة معلّقة...`, 'info');
+
+        let syncedCount = 0;
+        let lastError = '';
+
+        for (const item of pendingItems) {
+          const targetProvider = item.provider && item.provider !== 'offline_local' ? item.provider : (state.provider === 'offline_local' ? 'imgbb' : state.provider);
+          try {
+            const uploaded = await uploadBlobToCloud(item.blob, item.filename, targetProvider);
+            item.status = 'synced';
+            item.cloudUrl = uploaded.url;
+            item.provider = uploaded.providerLabel;
+            item.errorMsg = '';
+            await dbPutItem(item);
+            syncedCount++;
+          } catch (err) {
+            item.errorMsg = err.message;
+            await dbPutItem(item);
+            lastError = err.message;
+          }
+        }
+
+        state.isSyncing = false;
+        await refreshAllData();
+
+        if (syncedCount > 0) {
+          showToast(`تمت مزامنة ${syncedCount} صورة بنجاح واستخراج روابطها!`, 'success');
+        } else if (lastError) {
+          showToast(`تعذرت المزامنة: ${lastError}`, 'error');
+        }
+      };
+
+      // -------------------------------------------------------------------
+      // G. RENDERING & UI STATE SYNCHRONIZATION
+      // -------------------------------------------------------------------
+      async function refreshAllData(highlightItemId = null) {
+        state.items = await dbGetAllItems();
+        if (highlightItemId) {
+          state.selectedCodeImageId = highlightItemId;
+        } else if (!state.selectedCodeImageId && state.items.length > 0) {
+          state.selectedCodeImageId = state.items[0].id;
+        }
+
+        updateNetworkAndQueueUI();
+        renderLatestResultCard(highlightItemId ? state.items.find((i) => i.id === highlightItemId) : state.items[0]);
+        renderLinksList();
+        renderCodeGenerator();
+        updateStorageEstimate();
+      }
+
+      function updateNetworkAndQueueUI() {
+        const online = navigator.onLine;
+        state.isOnline = online;
+
+        const pill = document.getElementById('networkStatusPill');
+        const dot = document.getElementById('networkStatusDot');
+        const text = document.getElementById('networkStatusText');
+
+        if (online) {
+          pill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold transition-colors';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          text.textContent = 'متصل';
+        } else {
+          pill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition-colors';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+          text.textContent = 'بدون إنترنت - وضع الأوفلاين';
+        }
+
+        const pendingCount = state.items.filter((i) => i.status === 'pending').length;
+        const headerBadge = document.getElementById('headerQueueBadge');
+        const headerCount = document.getElementById('headerQueueCount');
+        const syncBanner = document.getElementById('syncBannerCard');
+        const syncBannerIcon = document.getElementById('syncBannerIcon');
+        const syncBannerTitle = document.getElementById('syncBannerTitle');
+        const syncBannerDesc = document.getElementById('syncBannerDesc');
+        const syncNowBtn = document.getElementById('syncNowBtn');
+
+        if (pendingCount > 0) {
+          headerBadge.classList.remove('hidden');
+          headerBadge.classList.add('flex');
+          headerCount.textContent = `${pendingCount} معلّق`;
+
+          syncBanner.classList.remove('hidden');
+          if (online) {
+            syncBanner.className = 'rounded-2xl p-3.5 border bg-cyan-500/10 border-cyan-500/35 transition-all';
+            syncBannerIcon.className = 'w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center shrink-0';
+            syncBannerTitle.textContent = `${pendingCount} صورة جاهزة للمزامنة السحابية`;
+            syncBannerDesc.textContent = state.isSyncing ? 'جاري رفع الصور واستخراج روابط HTTPS...' : 'الإنترنت متصل الآن! اضغط للمزامنة الفورية.';
+            syncNowBtn.classList.remove('hidden');
+            syncNowBtn.disabled = state.isSyncing;
+            syncNowBtn.textContent = state.isSyncing ? 'جاري الرفع...' : 'مزامنة المنتظر الآن';
+          } else {
+            syncBanner.className = 'rounded-2xl p-3.5 border bg-amber-500/10 border-amber-500/35 transition-all';
+            syncBannerIcon.className = 'w-10 h-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0';
+            syncBannerTitle.textContent = `${pendingCount} صورة في انتظار عودة الإنترنت`;
+            syncBannerDesc.textContent = 'محفوظة بأمان في الهاتف وستُرفع تلقائياً فور توفر الشبكة.';
+            syncNowBtn.classList.add('hidden');
+          }
+        } else {
+          headerBadge.classList.add('hidden');
+          headerBadge.classList.remove('flex');
+          syncBanner.classList.add('hidden');
+        }
+
+        // Update bottom nav badge
+        const navBadge = document.getElementById('navLinksBadge');
+        if (state.items.length > 0) {
+          navBadge.classList.remove('hidden');
+          navBadge.textContent = state.items.length;
+        } else {
+          navBadge.classList.add('hidden');
+        }
+      }
+
+      function renderLatestResultCard(item) {
+        const card = document.getElementById('latestResultCard');
+        if (!item) {
+          card.classList.add('hidden');
+          return;
+        }
+
+        card.classList.remove('hidden');
+        const primaryUrl = item.status === 'synced' ? item.cloudUrl : item.localUrl;
+        document.getElementById('latestThumb').src = item.base64;
+        document.getElementById('latestFilename').textContent = item.filename;
+        document.getElementById('latestMeta').textContent = `${item.width ? item.width + '×' + item.height + ' • ' : ''}${formatBytes(item.size)}`;
+        document.getElementById('latestUrlInput').value = primaryUrl;
+
+        const badge = document.getElementById('latestStatusBadge');
+        if (item.status === 'synced') {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          badge.textContent = `HTTPS جاهز (${item.provider})`;
+        } else if (item.status === 'pending') {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          badge.textContent = 'في انتظار الإنترنت';
+        } else {
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+          badge.textContent = 'أوفلاين / محلي';
+        }
+
+        document.getElementById('latestCopyBtn').onclick = () => copyTextWithToast(primaryUrl, 'تم نسخ الرابط المباشر ✓');
+        document.getElementById('latestCodeBtn').onclick = () => openItemInCodeGenerator(item.id);
+      }
+
+      function renderLinksList() {
+        const allCount = state.items.length;
+        const syncedCount = state.items.filter((i) => i.status === 'synced').length;
+        const pendingCount = state.items.filter((i) => i.status === 'pending' || i.status === 'offline_only').length;
+
+        document.getElementById('countAll').textContent = allCount;
+        document.getElementById('countSynced').textContent = syncedCount;
+        document.getElementById('countPending').textContent = pendingCount;
+
+        // Style filter pills
+        document.querySelectorAll('.filter-pill').forEach((btn) => {
+          const active = btn.dataset.filter === state.linksFilter;
+          btn.className = active
+            ? 'filter-pill min-h-[40px] px-3 rounded-full text-xs font-extrabold whitespace-nowrap border bg-cyan-500 text-slate-950 border-cyan-400 transition-all'
+            : 'filter-pill min-h-[40px] px-3 rounded-full text-xs font-bold whitespace-nowrap border bg-card text-slate-300 border-slate-800 hover:border-slate-700 transition-all';
+        });
+
+        const q = state.searchQuery.toLowerCase().trim();
+        const filtered = state.items.filter((item) => {
+          if (state.linksFilter === 'synced' && item.status !== 'synced') return false;
+          if (state.linksFilter === 'pending' && item.status === 'synced') return false;
+          if (q) {
+            return (
+              item.filename.toLowerCase().includes(q) ||
+              (item.cloudUrl && item.cloudUrl.toLowerCase().includes(q)) ||
+              (item.localUrl && item.localUrl.toLowerCase().includes(q))
+            );
+          }
+          return true;
+        });
+
+        const emptyEl = document.getElementById('linksEmptyState');
+        const listEl = document.getElementById('linksListContainer');
+
+        if (!filtered.length) {
+          emptyEl.classList.remove('hidden');
+          listEl.innerHTML = '';
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = filtered
+          .map((item) => {
+            const isSynced = item.status === 'synced';
+            const isPending = item.status === 'pending';
+            const activeUrl = isSynced ? item.cloudUrl : item.localUrl;
+
+            const badgeHtml = isSynced
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">HTTPS جاهز</span>`
+              : isPending
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30">في انتظار الإنترنت</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">محلي / Termux</span>`;
+
+            const errNote = item.errorMsg && isPending
+              ? `<p class="text-[10px] text-rose-400 truncate">ملاحظة: ${escapeHtml(item.errorMsg)}</p>`
+              : '';
+
+            return `
+              <article class="rounded-3xl bg-card border border-slate-800/90 p-3.5 space-y-3 shadow-lg">
+                <div class="flex items-start gap-3">
+                  <img 
+                    src="${item.base64}" 
+                    alt="${escapeHtml(item.filename)}" 
+                    onerror="this.onerror=null;this.src='https://placehold.co/120x120/111827/64748b?text=IMG';"
+                    class="w-16 h-16 rounded-2xl object-cover bg-slate-950 border border-slate-800 shrink-0"
+                  />
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="text-xs font-extrabold text-white truncate">${escapeHtml(item.filename)}</h4>
+                      ${badgeHtml}
+                    </div>
+                    <div class="text-[11px] font-mono text-slate-400">
+                      ${formatBytes(item.size)} • ${formatTime(item.createdAt)}
+                    </div>
+                    ${errNote}
+                  </div>
+                </div>
+
+                <!-- Direct URL Box -->
+                <div class="bg-slate-950 border border-slate-800/90 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                  <span class="ltr-code text-[11px] font-mono ${isSynced ? 'text-emerald-400' : 'text-cyan-300'} truncate flex-1">${escapeHtml(activeUrl)}</span>
+                  <button type="button" onclick="copyItemBase64('${item.id}')" class="shrink-0 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-mono font-bold text-slate-300">
+                    Base64
+                  </button>
+                </div>
+
+                <!-- Touch Action Row (min 48px height) -->
+                <div class="flex items-center gap-2">
+                  <button 
+                    type="button" 
+                    onclick="copyItemPrimaryUrl('${item.id}')" 
+                    class="flex-1 min-h-[48px] rounded-2xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                    <span>نسخ الرابط</span>
+                  </button>
+
+                  <button 
+                    type="button" 
+                    onclick="openItemInCodeGenerator('${item.id}')" 
+                    class="flex-1 min-h-[48px] rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>
+                    <span>كود البوت</span>
+                  </button>
+
+                  <button 
+                    type="button" 
+                    onclick="deleteStoredItem('${item.id}')" 
+                    aria-label="حذف الصورة"
+                    class="w-[48px] min-h-[48px] rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 flex items-center justify-center shrink-0 active:scale-95 transition-all"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+      }
+
+      function renderCodeGenerator() {
+        const select = document.getElementById('codeImageSelect');
+        const previewBox = document.getElementById('codeSelectedPreview');
+        const codeBlock = document.getElementById('generatedCodeBlock');
+        const headerLabel = document.getElementById('codeBoxHeaderLabel');
+        const offlineBadge = document.getElementById('codeOfflineBadge');
+
+        // Style language tabs
+        document.querySelectorAll('.code-lang-tab').forEach((btn) => {
+          const active = btn.dataset.codelang === state.codeLang;
+          btn.className = active
+            ? 'code-lang-tab min-h-[42px] rounded-xl text-[11px] font-mono font-extrabold bg-cyan-500 text-slate-950 shadow transition-all'
+            : 'code-lang-tab min-h-[42px] rounded-xl text-[11px] font-mono font-bold text-slate-400 hover:text-white transition-all';
+        });
+
+        if (!state.items.length) {
+          select.innerHTML = '<option value="">-- ارفع أو التقط صورة أولاً --</option>';
+          previewBox.classList.add('hidden');
+          offlineBadge.classList.add('hidden');
+          codeBlock.textContent = '# ارفع صورة أو التقطها بالكاميرا لتوليد كود البوت تلقائياً هنا';
+          return;
+        }
+
+        select.innerHTML = state.items
+          .map((item) => {
+            const tag = item.status === 'synced' ? 'HTTPS' : 'أوفلاين';
+            const selected = item.id === state.selectedCodeImageId ? 'selected' : '';
+            return `<option value="${item.id}" ${selected}>[${tag}] ${escapeHtml(item.filename)}</option>`;
+          })
+          .join('');
+
+        const item = state.items.find((i) => i.id === state.selectedCodeImageId) || state.items[0];
+        state.selectedCodeImageId = item.id;
+
+        previewBox.classList.remove('hidden');
+        document.getElementById('codePreviewThumb').src = item.base64;
+        document.getElementById('codePreviewName').textContent = item.filename;
+
+        const isCloud = item.status === 'synced' && item.cloudUrl;
+        document.getElementById('codePreviewModeNote').textContent = isCloud
+          ? `متصل بالسحابة (${item.provider}) — يستخدم رابط HTTPS مباشر`
+          : 'وضع الأوفلاين — الكود جاهز للعمل محلياً عبر Base64 BytesIO أو رابط Termux';
+
+        offlineBadge.classList.toggle('hidden', Boolean(isCloud));
+
+        // Strip prefix from base64 for clean Python/Node decoding
+        const rawB64 = (item.base64.split(',')[1] || '');
+        const b64PreviewSnippet = rawB64.length > 120 ? `${rawB64.slice(0, 90)}...` : rawB64;
+
+        if (state.codeLang === 'telebot') {
+          headerLabel.textContent = 'Python • pyTelegramBotAPI (telebot)';
+          if (isCloud) {
+            codeBlock.textContent = `import telebot\n\nbot = telebot.TeleBot("YOUR_BOT_TOKEN")\nIMAGE_URL = "${item.cloudUrl}"\n\nbot.send_photo(CHAT_ID, IMAGE_URL, caption="${item.filename}")`;
+          } else {
+            codeBlock.textContent = `import telebot, base64, io\n\nbot = telebot.TeleBot("YOUR_BOT_TOKEN")\n\n# خيار 1: الإرسال بدون إنترنت سحابي عبر Base64 BytesIO\nIMG_B64 = "${b64PreviewSnippet}" # (انسخ الكود الكامل أدناه)\nphoto_bytes = io.BytesIO(base64.b64decode(IMG_B64))\nphoto_bytes.name = "${item.filename}"\nbot.send_photo(CHAT_ID, photo_bytes)\n\n# خيار 2: رابط سيرفر Termux المحلي\n# LOCAL_URL = "${item.localUrl}"`;
+            // Store full executable code on element dataset for one-tap copy!
+            codeBlock.dataset.fullCode = `import telebot, base64, io\n\nbot = telebot.TeleBot("YOUR_BOT_TOKEN")\n\n# الإرسال المباشر عبر Base64 BytesIO (يعمل بدون رفع سحابي)\nIMG_B64 = "${rawB64}"\nphoto_bytes = io.BytesIO(base64.b64decode(IMG_B64))\nphoto_bytes.name = "${item.filename}"\nbot.send_photo(CHAT_ID, photo_bytes)\n\n# أو عبر رابط Termux المحلي:\n# LOCAL_URL = "${item.localUrl}"`;
+            return;
+          }
+        } else if (state.codeLang === 'aiogram') {
+          headerLabel.textContent = 'Python • aiogram 3.x';
+          if (isCloud) {
+            codeBlock.textContent = `from aiogram import Bot\nfrom aiogram.types import URLInputFile\n\nphoto = URLInputFile("${item.cloudUrl}")\nawait bot.send_photo(chat_id=CHAT_ID, photo=photo, caption="${item.filename}")`;
+          } else {
+            codeBlock.textContent = `import base64\nfrom aiogram.types import BufferedInputFile\n\nIMG_B64 = "${b64PreviewSnippet}"\nphoto = BufferedInputFile(base64.b64decode(IMG_B64), filename="${item.filename}")\nawait bot.send_photo(chat_id=CHAT_ID, photo=photo)`;
+            codeBlock.dataset.fullCode = `import base64\nfrom aiogram.types import BufferedInputFile\n\nIMG_B64 = "${rawB64}"\nphoto = BufferedInputFile(base64.b64decode(IMG_B64), filename="${item.filename}")\nawait bot.send_photo(chat_id=CHAT_ID, photo=photo)`;
+            return;
+          }
+        } else if (state.codeLang === 'telegraf') {
+          headerLabel.textContent = 'Node.js • Telegraf';
+          if (isCloud) {
+            codeBlock.textContent = `// Telegraf Bot\nawait ctx.replyWithPhoto(\n  { url: "${item.cloudUrl}" },\n  { caption: "${item.filename}" }\n);`;
+          } else {
+            codeBlock.textContent = `// Telegraf Offline Buffer\nconst imgBase64 = "${b64PreviewSnippet}";\nawait ctx.replyWithPhoto(\n  { source: Buffer.from(imgBase64, "base64"), filename: "${item.filename}" }\n);`;
+            codeBlock.dataset.fullCode = `// Telegraf Offline Buffer\nconst imgBase64 = "${rawB64}";\nawait ctx.replyWithPhoto(\n  { source: Buffer.from(imgBase64, "base64"), filename: "${item.filename}" }\n);`;
+            return;
+          }
+        } else {
+          headerLabel.textContent = 'JSON Config • Auto-Posting Bot';
+          codeBlock.textContent = JSON.stringify(
+            {
+              filename: item.filename,
+              status: item.status,
+              image_url: isCloud ? item.cloudUrl : item.localUrl,
+              local_termux_url: item.localUrl,
+              dimensions: `${item.width}x${item.height}`,
+            },
+            null,
+            2
+          );
+        }
+
+        codeBlock.dataset.fullCode = codeBlock.textContent;
+      }
+
+      async function updateStorageEstimate() {
+        const totalBytes = state.items.reduce((acc, item) => acc + (item.size || 0) + (item.base64 ? item.base64.length : 0), 0);
+        document.getElementById('storageUsageText').textContent = formatBytes(totalBytes);
+        const pct = Math.min(100, Math.max(2, Math.round((totalBytes / (50 * 1024 * 1024)) * 100)));
+        document.getElementById('storageUsageBar').style.width = `${pct}%`;
+      }
+
+      // -------------------------------------------------------------------
+      // H. GLOBAL NAVIGATION & ACTION HANDLERS
+      // -------------------------------------------------------------------
+      window.switchTab = function (tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-screen').forEach((sec) => {
+          sec.classList.toggle('hidden', sec.id !== `tab-${tabName}`);
+        });
+
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.className = isActive
+            ? 'nav-tab relative min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 transition-all'
+            : 'nav-tab relative min-h-[54px] rounded-2xl flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition-all';
+        });
+
+        document.getElementById('mainScrollArea').scrollTop = 0;
+        if (tabName === 'code') renderCodeGenerator();
+        if (tabName === 'settings') updateStorageEstimate();
+      };
+
+      window.setProvider = function (providerKey) {
+        state.provider = providerKey;
+        saveSettings();
+        document.querySelectorAll('.provider-pill').forEach((btn) => {
+          const active = btn.dataset.provider === providerKey;
+          btn.className = active
+            ? 'provider-pill min-h-[46px] px-3 py-2 rounded-xl border text-right flex items-center gap-2 bg-cyan-500/15 border-cyan-400 text-white shadow-sm transition-all'
+            : 'provider-pill min-h-[46px] px-3 py-2 rounded-xl border text-right flex items-center gap-2 bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 transition-all';
+        });
+      };
+
+      window.setLinksFilter = function (filterKey) {
+        state.linksFilter = filterKey;
+        renderLinksList();
+      };
+
+      window.setCodeLang = function (lang) {
+        state.codeLang = lang;
+        renderCodeGenerator();
+      };
+
+      window.handleHeaderQueueClick = function () {
+        if (navigator.onLine) {
+          syncPendingQueue();
+        } else {
+          state.linksFilter = 'pending';
+          switchTab('links');
+          renderLinksList();
+        }
+      };
+
+      window.copyItemPrimaryUrl = function (id) {
+        const item = state.items.find((i) => i.id === id);
+        if (!item) return;
+        const url = item.status === 'synced' ? item.cloudUrl : item.localUrl;
+        copyTextWithToast(url, 'تم نسخ رابط الصورة ✓');
+      };
+
+      window.copyItemBase64 = function (id) {
+        const item = state.items.find((i) => i.id === id);
+        if (!item) return;
+        copyTextWithToast(item.base64, 'تم نسخ كود Base64 الأوفلاين ✓');
+      };
+
+      window.openItemInCodeGenerator = function (id) {
+        state.selectedCodeImageId = id;
+        switchTab('code');
+      };
+
+      window.deleteStoredItem = async function (id) {
+        await dbDeleteItem(id);
+        await refreshAllData();
+        showToast('تم حذف الصورة من ذاكرة التطبيق.', 'info');
+      };
+
+      window.exportAllAsJson = function () {
+        if (!state.items.length) {
+          showToast('لا توجد روابط لتصديرها بعد.', 'warning');
+          return;
+        }
+        const payload = state.items.map((item) => ({
+          id: item.id,
+          filename: item.filename,
+          status: item.status,
+          url: item.status === 'synced' ? item.cloudUrl : item.localUrl,
+          local_termux_url: item.localUrl,
+          width: item.width,
+          height: item.height,
+          created_at: item.createdAt,
+        }));
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `botpic_links_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('تم تصدير ملف JSON بنجاح (يعمل أوفلاين) ✓', 'success');
+      };
+
+      window.toggleVpsModal = function (show) {
+        document.getElementById('vpsModal').classList.toggle('hidden', !show);
+      };
+
+      window.toggleClearConfirm = function (show) {
+        document.getElementById('requestClearDbBtn').classList.toggle('hidden', show);
+        document.getElementById('clearDbConfirmBox').classList.toggle('hidden', !show);
+      };
+
+      window.clearEntireDatabase = async function () {
+        await dbClearAll();
+        state.selectedCodeImageId = '';
+        toggleClearConfirm(false);
+        await refreshAllData();
+        showToast('تم مسح جميع الصور والروابط من الهاتف.', 'info');
+      };
+
+      // Download self-contained HTML mobile app file for offline File Manager launch
+      function downloadStandaloneOfflineApp() {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'BotPic_Mobile_Offline.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('تم تحميل نسخة التطبيق الأوفلاين على هاتفك ✓', 'success');
+      }
+
+      // -------------------------------------------------------------------
+      // I. EVENT LISTENERS & BOOTSTRAP
+      // -------------------------------------------------------------------
+      function bindEvents() {
+        // Camera & Gallery Buttons
+        const cameraInput = document.getElementById('cameraInput');
+        const galleryInput = document.getElementById('galleryInput');
+
+        document.getElementById('openCameraBtn').addEventListener('click', () => cameraInput.click());
+        document.getElementById('openGalleryBtn').addEventListener('click', () => galleryInput.click());
+
+        cameraInput.addEventListener('change', (e) => {
+          if (e.target.files?.length) {
+            handleIncomingFiles(e.target.files);
+            e.target.value = '';
+          }
+        });
+
+        galleryInput.addEventListener('change', (e) => {
+          if (e.target.files?.length) {
+            handleIncomingFiles(e.target.files);
+            e.target.value = '';
+          }
+        });
+
+        // Dropzone click, drag, drop & clipboard paste
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('click', () => galleryInput.click());
+        ['dragenter', 'dragover'].forEach((ev) => {
+          dropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-cyan-400', 'bg-cyan-500/10');
+          });
+        });
+        ['dragleave', 'drop'].forEach((ev) => {
+          dropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-cyan-400', 'bg-cyan-500/10');
+          });
+        });
+        dropZone.addEventListener('drop', (e) => {
+          if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
+        });
+
+        window.addEventListener('paste', (e) => {
+          const items = e.clipboardData?.items;
+          if (!items) return;
+          const imgs = [];
+          for (const it of items) {
+            if (it.kind === 'file' && it.type.startsWith('image/')) {
+              const f = it.getAsFile();
+              if (f) imgs.push(f);
+            }
+          }
+          if (imgs.length) {
+            e.preventDefault();
+            handleIncomingFiles(imgs);
+          }
+        });
+
+        // Links search
+        document.getElementById('linksSearchInput').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderLinksList();
+        });
+
+        // Code generator selector & copy
+        document.getElementById('codeImageSelect').addEventListener('change', (e) => {
+          state.selectedCodeImageId = e.target.value;
+          renderCodeGenerator();
+        });
+
+        document.getElementById('copyGeneratedCodeBtn').addEventListener('click', () => {
+          const codeEl = document.getElementById('generatedCodeBlock');
+          const full = codeEl.dataset.fullCode || codeEl.textContent;
+          copyTextWithToast(full, 'تم نسخ كود البوت بالكامل ✓');
+        });
+
+        // Settings Inputs
+        const sImgbb = document.getElementById('settingsImgbbKey');
+        const sCloud = document.getElementById('settingsCloudName');
+        const sPreset = document.getElementById('settingsUploadPreset');
+        const sVpsUrl = document.getElementById('settingsVpsUrl');
+        const sVpsToken = document.getElementById('settingsVpsToken');
+
+        sImgbb.value = state.imgbbKey;
+        sCloud.value = state.cloudName;
+        sPreset.value = state.uploadPreset;
+        sVpsUrl.value = state.vpsUrl;
+        sVpsToken.value = state.vpsToken;
+
+        sImgbb.addEventListener('input', (e) => { state.imgbbKey = e.target.value.trim(); saveSettings(); });
+        sCloud.addEventListener('input', (e) => { state.cloudName = e.target.value.trim(); saveSettings(); });
+        sPreset.addEventListener('input', (e) => { state.uploadPreset = e.target.value.trim(); saveSettings(); });
+        sVpsUrl.addEventListener('input', (e) => { state.vpsUrl = e.target.value.trim(); saveSettings(); });
+        sVpsToken.addEventListener('input', (e) => { state.vpsToken = e.target.value.trim(); saveSettings(); });
+
+        // Offline App Download Button
+        document.getElementById('downloadOfflineAppBtn').addEventListener('click', downloadStandaloneOfflineApp);
+
+        // Native PWA Install Prompt (Android Chrome)
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredInstallPrompt = e;
+          const installBtn = document.getElementById('nativeInstallBtn');
+          installBtn.classList.remove('hidden');
+          installBtn.onclick = async () => {
+            if (!state.deferredInstallPrompt) return;
+            state.deferredInstallPrompt.prompt();
+            const choice = await state.deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              showToast('تم تثبيت BotPic Mobile على شاشتك الرئيسية! 🎉', 'success');
+              installBtn.classList.add('hidden');
+            }
+            state.deferredInstallPrompt = null;
+          };
+        });
+
+        // Online / Offline Network Listeners + Automatic Queue Sync
+        window.addEventListener('online', () => {
+          updateNetworkAndQueueUI();
+          showToast('عاد الاتصال بالإنترنت! جاري فحص قائمة المزامنة...', 'success');
+          const hasPending = state.items.some((i) => i.status === 'pending');
+          if (hasPending) {
+            syncPendingQueue();
+          }
+        });
+
+        window.addEventListener('offline', () => {
+          updateNetworkAndQueueUI();
+          showToast('انقطع الإنترنت — تم تفعيل وضع الأوفلاين وحفظ الصور محلياً.', 'warning');
+        });
+      }
+
+      // Boot App
+      (async function boot() {
+        initPWA();
+        loadSettings();
+        setProvider(state.provider);
+        switchTab('upload');
+        bindEvents();
+        await refreshAllData();
+      })();
+    })();
+  </script>
+</body>
+</html>
